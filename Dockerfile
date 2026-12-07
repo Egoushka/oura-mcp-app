@@ -1,6 +1,6 @@
 # The UI and server are bundled ahead of time (npm run build), so the image
 # carries only dist/ and the production deps it still resolves at runtime.
-FROM node:24-alpine
+FROM node:25-alpine
 
 WORKDIR /app
 COPY package.json package-lock.json ./
