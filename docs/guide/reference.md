@@ -13,7 +13,7 @@ section: "Reference"
 Chart one Oura Ring metric over recent days from the self-hosted warehouse. Returns the daily series plus a short text summary.
 ```
 
-Its `_meta` points at the [UI resource](#the-ui-resource) twice, as `ui.resourceUri` and as the older flat key `ui/resourceUri`, both `ui://oura-trend/mcp-app.html`. The server itself is named `Oura Trends`, version 0.1.0, and offers the `tools` and `resources` capabilities.
+Its `_meta` points at the [UI resource](#the-ui-resource) twice, as `ui.resourceUri` and as the older flat key `ui/resourceUri`, both `ui://oura-trend/mcp-app.html`. The server itself is named `Oura Trends`, version 0.2.0, and offers the `tools` and `resources` capabilities.
 
 ### Input
 
@@ -111,27 +111,23 @@ With one point the app shows `Only one day in range.`, with none `No data in ran
 - Each request gets a new `McpServer` and transport, and the transport issues no `Mcp-Session-Id`. A request needs no `initialize` before it.
 - Replies are server-sent events (`event: message`). A request must accept both `application/json` and `text/event-stream`, or it gets HTTP 406.
 - If connecting the server or handling the request throws before a response has started, the reply is HTTP 500 with the JSON-RPC error `-32603`, `Internal server error`. A throwing tool handler does not get here: the SDK turns it into an `isError` result.
-- Responses carry `Access-Control-Allow-Origin: *`, from `cors()`.
+- Responses carry no CORS headers. An MCP App's UI reaches the server through its host's `postMessage` bridge, never by fetch, so no web page needs to read a response ([main.ts](../../main.ts)).
+- A request whose `Host` header is not in the allow-list gets HTTP 403 ([Network exposure](#network-exposure)).
 - `SIGINT` and `SIGTERM` close the HTTP server, then the database pool, then exit with status 0.
 
 ### Network exposure
 
 > [!CAUTION]
-> On `main` the server has no authentication, listens on every interface, and grants every origin CORS access to responses that hold health data. The README's advice is to keep it on a private network. The server itself does nothing to stop a web page, open in a browser that can reach it, from calling the tool and reading the result.
+> The server has no authentication and its replies hold health data. Keep it on a private network. Anyone who can reach the port with an allowed `Host` header can call the tool.
 
-- **No authentication.** [main.ts](../../main.ts) registers no auth middleware; anyone who can reach the port can call the tool.
-- **Every interface.** `main.ts` calls `app.listen(port, …)` without `HOST`, so the socket takes every interface whatever `HOST` says. The startup line prints `HOST` anyway.
-- **Every origin.** `app.use(cors())` runs with the `cors` package's defaults: a preflight from any origin gets `204` and `Access-Control-Allow-Origin: *`.
+- **No authentication.** [main.ts](../../main.ts) registers no auth middleware.
+- **Listening address.** The server listens on `HOST`, default `127.0.0.1`. The container image sets `HOST=0.0.0.0` ([Dockerfile](../../Dockerfile)).
+- **No CORS.** The server sends no `Access-Control-Allow-Origin` header, so a web page in a browser cannot read its responses.
+- **A `Host` allow-list.** A request whose `Host` header is not loopback gets 403 unless the name is in `ALLOWED_HOSTS`: names separated by commas, without ports, for example `ALLOWED_HOSTS=oura.internal`. This is the guard against DNS rebinding, so list only names and addresses you control.
 
-Besides the startup line, `HOST` reaches only `createMcpExpressApp`, which uses it to choose the SDK's DNS-rebinding checks:
+[selftest.sh](../../selftest.sh) checks these four behaviours: the default bind is loopback only, a foreign `Host` gets 403 with and without `HOST=0.0.0.0`, an `ALLOWED_HOSTS` entry passes, and no origin gets a CORS grant. It needs no database.
 
-| `HOST` | `Host` and `Origin` checks |
-|---|---|
-| `0.0.0.0` (the default) or `::` | none; the SDK prints a warning at startup |
-| `127.0.0.1`, `localhost` or `::1` | a non-loopback `Host` or `Origin` gets 403 |
-| anything else | none, and no warning |
-
-The checks stop browsers: a page that rebinds a name to the server, or a page on another origin. A client outside a browser sets its own `Host` header and gets through.
+The allow-list stops browsers. A client outside a browser sets its own `Host` header and gets through, so it is not a substitute for a private network.
 
 ## Environment variables
 
@@ -139,11 +135,12 @@ The checks stop browsers: a page that rebinds a name to the server, or a page on
 |---|---|---|---|
 | `DATABASE_URL` | unset | `db.ts` | the Postgres connection string |
 | `PORT` | `5010` | `main.ts` | the port to listen on |
-| `HOST` | `0.0.0.0` | `main.ts` | picks the `Host` and `Origin` checks |
+| `HOST` | `127.0.0.1` | `main.ts` | the address to listen on |
+| `ALLOWED_HOSTS` | none | `main.ts` | extra `Host` names to accept, comma-separated, without ports |
 
 - `DATABASE_URL` goes to `pg.Pool` as `connectionString`. Where it is unset or leaves a field out, node-postgres falls back to its `PG*` variables (`PGHOST`, `PGUSER`, `PGPASSWORD`, `PGDATABASE`, `PGPORT`) and then to its defaults. Nothing checks it at startup.
 - The pool holds at most 4 connections, closes idle ones after 30 seconds, and stops trying to connect after 5 seconds ([db.ts](../../db.ts)).
-- `HOST` does not choose the address the server listens on; see [Network exposure](#network-exposure).
+- Loopback names always pass the `Host` check, which is why the image's healthcheck works. [Network exposure](#network-exposure) says what `ALLOWED_HOSTS` does.
 - The container image sets `NODE_ENV=production`, `PORT=5010` and `HOST=0.0.0.0` ([Dockerfile](../../Dockerfile)).
 - `INPUT` is a build variable: [vite.config.ts](../../vite.config.ts) builds the file it names, default `mcp-app.html`, and `npm run build:ui` sets it to that file.
 
@@ -176,8 +173,9 @@ select day::text as day, ${column}::float8 as value
 | `npm run build:server` | `bun build`: `server.ts`, `main.ts`, `db.ts` into `dist/` |
 | `npm start` | `node dist/main.js` |
 | `npm run dev` | `bun --watch main.ts`, restarting on changes |
+| `npm test` | `sh selftest.sh`: the HTTP-guard self-test; run `npm run build` first |
 
-`package.json` on `main` has no `test` script. `npm run dev` runs the TypeScript sources but serves the UI from `dist/mcp-app.html`: run `npm run build:ui` once first, and again after you change the app.
+`npm run dev` runs the TypeScript sources but serves the UI from `dist/mcp-app.html`: run `npm run build:ui` once first, and again after you change the app.
 
 The [Dockerfile](../../Dockerfile) does not build anything: it copies `dist/`, so run `npm run build` before `docker build`.
 
