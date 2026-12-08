@@ -121,7 +121,7 @@ async function databaseChecks(url: string | undefined): Promise<Check[]> {
   const timeout = Number(process.env.DB_CONNECT_TIMEOUT_MS)
   const client = new pg.Client({
     connectionString: url,
-    // Same fail-fast default as the service (db.ts), overridable.
+    // derive: the service pool in db.ts fails fast the same way; DB_CONNECT_TIMEOUT_MS overrides it.
     connectionTimeoutMillis: Number.isFinite(timeout) && timeout > 0 ? timeout : 5_000,
   })
   // A refused or reset connection emits 'error' on the client as well as rejecting.
