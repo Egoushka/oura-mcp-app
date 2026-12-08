@@ -5,10 +5,10 @@ order: 4
 section: "Project"
 ---
 
-This page describes `main` at version 0.1.0. `works` means the capability is on `main` and does what the linked code says. `partial` means the row names a gap. `not yet` means nothing on `main` does it.
+This page describes `main` at version 0.2.0. `works` means the capability is on `main` and does what the linked code says. `partial` means the row names a gap. `not yet` means nothing on `main` does it.
 
 > [!IMPORTANT]
-> No test exercises the server, the tool or the app: `package.json` has no `test` script and the repository holds no test files. CI's `build` job type-checks and bundles every push, and nothing in CI runs the result. Each `works` row rests on the code it links and on checks you can repeat, listed under [Check it yourself](#check-it-yourself).
+> The only test is [selftest.sh](../../selftest.sh), which starts the built server and checks the HTTP guards. No test exercises the tool or the chart app. CI's `build` job type-checks, bundles and runs that script on every push. Each `works` row rests on the code it links and on checks you can repeat, listed under [Check it yourself](#check-it-yourself).
 
 ## Summary
 
@@ -20,15 +20,14 @@ This page describes `main` at version 0.1.0. `works` means the capability is on 
 | Chart app: draw the result, query again via the host | works | [src/mcp-app.ts](../../src/mcp-app.ts) |
 | Streamable HTTP, stateless, and `/healthz` | works | [main.ts](../../main.ts) |
 | Commit hooks and their self-test | works | [selftest.sh](../../.githooks/selftest.sh) |
-| CI: build and secret scan | works | [ci.yml](../../.github/workflows/ci.yml) |
+| CI: build, self-test and secret scan | works | [ci.yml](../../.github/workflows/ci.yml) |
 | Following the host's colours and fonts | partial | [src/mcp-app.css](../../src/mcp-app.css) |
 | Range and loading state in the app | partial | [src/mcp-app.ts](../../src/mcp-app.ts) |
 | Container image | partial | [Dockerfile](../../Dockerfile) |
-| DNS-rebinding guard | partial | [main.ts](../../main.ts) |
+| DNS-rebinding guard (`Host` allow-list) | works | [selftest.sh](../../selftest.sh) |
+| No CORS grant, listening on `HOST` | works | [selftest.sh](../../selftest.sh) |
 | Authentication | not yet | [main.ts](../../main.ts) |
-| Listening only on `HOST` | not yet | [main.ts](../../main.ts) |
-| Refusing CORS requests from other origins | not yet | [main.ts](../../main.ts) |
-| Tests for the server and the app | not yet | [package.json](../../package.json) |
+| Tests for the tool and the app | not yet | [package.json](../../package.json) |
 | A release, npm package or published image | not yet | [package.json](../../package.json) |
 
 ## What works
@@ -41,11 +40,13 @@ This page describes `main` at version 0.1.0. `works` means the capability is on 
 
 **Chart app: draw the result, query again via the host.** `app.ontoolresult` draws the model's result, and `load()` calls `app.callServerTool` when you change the metric or the range ([src/mcp-app.ts](../../src/mcp-app.ts)). No test drives the app in a browser or a host. The README lists hosts that render MCP Apps; this repository records no run in any of them.
 
+**HTTP guards.** [selftest.sh](../../selftest.sh) starts the built server, with no database, and asserts that the default bind is loopback only, that a `Host` header outside the allow-list gets 403 (also with `HOST=0.0.0.0`), that an `ALLOWED_HOSTS` entry passes and that no origin gets a CORS grant. CI runs it as `npm test`. The allow-list stops browsers; a client outside a browser sets its own `Host` header.
+
 **Streamable HTTP, stateless, and `/healthz`.** [main.ts](../../main.ts) builds a new server and transport for every request and issues no session id. `/healthz` returns `{"status":"ok"}` without querying the database, so it reports on the process alone.
 
 **Commit hooks and their self-test.** [.githooks/selftest.sh](../../.githooks/selftest.sh) builds a throwaway repository and asserts five cases against [pre-commit](../../.githooks/pre-commit) and [commit-msg](../../.githooks/commit-msg): a clean commit passes; a private term in a staged file, a private term in the commit message, a non-noreply email and a malformed pattern each block. It needs gitleaks, and CI does not run it.
 
-**CI: build and secret scan.** [ci.yml](../../.github/workflows/ci.yml) runs on every pull request and every push to `main`. The `build` job sets up Node 24 and Bun, then runs `npm ci` and `npm run build`. The `secrets` job runs `gitleaks-action` and fails when any commit's author or committer is not a GitHub noreply address. Dependabot opens weekly updates for npm packages and GitHub Actions ([dependabot.yml](../../.github/dependabot.yml)).
+**CI: build and secret scan.** [ci.yml](../../.github/workflows/ci.yml) runs on every pull request and every push to `main`. The `build` job sets up Node 24 and Bun, then runs `npm ci`, `npm run build` and `npm test`. The `secrets` job runs `gitleaks-action` and fails when any commit's author or committer is not a GitHub noreply address. Dependabot opens weekly updates for npm packages and GitHub Actions ([dependabot.yml](../../.github/dependabot.yml)).
 
 ## What is partial
 
@@ -60,27 +61,23 @@ This page describes `main` at version 0.1.0. `works` means the capability is on 
 
 **Container image.** The [Dockerfile](../../Dockerfile) packages a build made outside it, and [.dockerignore](../../.dockerignore) admits only the package files and `dist/`. The healthcheck calls port 5010 whatever `PORT` says. No workflow builds, tests or publishes the image.
 
-**DNS-rebinding guard.** The SDK's `Host` and `Origin` checks apply only when `HOST` is `127.0.0.1`, `localhost` or `::1`. With the default, `0.0.0.0`, there are none ([Network exposure](reference.md#network-exposure)). When they apply, they stop browsers; a client outside a browser passes them by sending a loopback `Host`.
 
 ## What is not built
 
 **Authentication.** [main.ts](../../main.ts) registers no auth middleware. The README's answer is to keep the server on a private network.
 
-**Listening only on `HOST`.** `main.ts` calls `app.listen(port, …)` without `HOST`, so the socket takes every interface. The startup line prints `HOST` regardless.
+**Tests for the tool and the app.** `npm test` runs [selftest.sh](../../selftest.sh) only. No test calls `oura_trend` or drives the chart app.
 
-**Refusing CORS requests from other origins.** `app.use(cors())` runs with the package's defaults and grants `Access-Control-Allow-Origin: *` to every origin. [SECURITY.md](../../SECURITY.md) asks for reports of "any way for a web page or another origin to read the server's responses"; this is one.
-
-**Tests for the server and the app.** [package.json](../../package.json) has no `test` script, and no test file exists.
-
-**A release, npm package or published image.** The version is 0.1.0 with no git tag. `package.json` sets `"private": true`, and no workflow publishes an image.
+**A release, npm package or published image.** The version is 0.2.0 with no git tag. `package.json` sets `"private": true`, and no workflow publishes an image.
 
 ## Check it yourself
 
-Building and the hooks self-test need no database and no Oura data. The self-test needs gitleaks.
+Building, `npm test` and the hooks self-test need no database and no Oura data. `npm test` needs curl, and the hooks self-test needs gitleaks.
 
-```bash title="Build, then run the hooks self-test"
+```bash title="Build, then run both self-tests"
 npm ci
 npm run build
+npm test
 sh .githooks/selftest.sh
 ```
 

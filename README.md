@@ -4,6 +4,8 @@ An [MCP App](https://blog.modelcontextprotocol.io/posts/2026-01-26-mcp-apps/) th
 
 Rendered today by Claude (web and desktop), ChatGPT, VS Code / Copilot Chat 1.109+, Goose and Postman.
 
+Docs: <https://hrabovskyi.online/projects/oura-mcp-app/docs/>
+
 ## What it does
 
 One tool, `oura_trend(metric, days)`, over the `daily` table:

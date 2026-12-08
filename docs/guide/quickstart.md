@@ -31,17 +31,16 @@ npm run build
 DATABASE_URL="postgres://<user>:<password>@<host>:5432/<database>" npm start
 ```
 
-`npm start` runs `node dist/main.js`, which prints two lines:
+`npm start` runs `node dist/main.js`, which prints one line:
 
 ```text title="Startup output"
-Warning: Server is binding to 0.0.0.0 without DNS rebinding protection. Consider using the allowedHosts option to restrict allowed hosts, or use authentication to protect your server.
-Oura MCP App listening on http://0.0.0.0:5010/mcp
+Oura MCP App listening on http://127.0.0.1:5010/mcp
 ```
 
-The warning comes from the MCP SDK, because `HOST` defaults to `0.0.0.0`. The port is `PORT`, default 5010. Nothing connects to the database until the first tool call, so a wrong `DATABASE_URL` first shows up as an error from that call.
+The address is `HOST`, default `127.0.0.1`, so only this machine can connect. The port is `PORT`, default 5010. To reach the server from another machine, set `HOST=0.0.0.0` and list the name clients use in `ALLOWED_HOSTS`, as [Network exposure](reference.md#network-exposure) explains. Nothing connects to the database until the first tool call, so a wrong `DATABASE_URL` first shows up as an error from that call.
 
 > [!IMPORTANT]
-> The server has no authentication and returns health data. On `main` it listens on every interface whatever `HOST` says, and it grants every origin CORS access with `Access-Control-Allow-Origin: *`. The README's advice is to keep it on a private network; [Network exposure](reference.md#network-exposure) says what that covers and what it does not.
+> The server has no authentication and returns health data. It listens on loopback unless you set `HOST`, refuses a `Host` header outside its allow-list and sends no CORS headers. The README's advice is to keep it on a private network; [Network exposure](reference.md#network-exposure) says what that covers and what it does not.
 
 ## Check it
 
@@ -80,13 +79,15 @@ A failed tool call still returns HTTP 200. The result carries `"isError":true` a
 | `Input validation error` | `metric` is not a known key, or `days` is not 2 to 365 |
 | `connect ECONNREFUSED` | nothing listens at the host and port in `DATABASE_URL` |
 
+A request with a `Host` header that is not loopback and not in `ALLOWED_HOSTS` is refused with HTTP 403 before it reaches a tool. See [Troubleshooting](troubleshooting.md#http-403-from-a-client-on-another-machine).
+
 Other database errors arrive the same way, as node-postgres's own message.
 
 A request whose `Accept` header lacks `application/json` or `text/event-stream` gets HTTP 406 and the message `Not Acceptable: Client must accept both application/json and text/event-stream`.
 
 ## Connect an MCP client
 
-Point a client that speaks Streamable HTTP at `http://<host>:5010/mcp`. It needs no credentials, because the server asks for none. The client lists one tool, `oura_trend`, titled `Oura trend`. Then ask about one of the [eight metrics](reference.md#metrics), such as your HRV over the last month.
+Point a client that speaks Streamable HTTP at `http://<host>:5010/mcp`. It needs no credentials, because the server asks for none. If the client is not on the machine that runs the server, the name it connects to must be in `ALLOWED_HOSTS`. The client lists one tool, `oura_trend`, titled `Oura trend`. Then ask about one of the [eight metrics](reference.md#metrics), such as your HRV over the last month.
 
 - **Hosts that implement MCP Apps** render the chart when the model calls the tool. The README lists Claude (web and desktop), ChatGPT, VS Code with Copilot Chat 1.109 or later, Goose and Postman, and for Claude Desktop it says to add the server as a remote MCP server. Nothing in this repository tests against a host.
 - **Other hosts** show the summary text. A comment in [server.ts](../../server.ts) names Claude Code and LibreChat as hosts that cannot render an MCP App.
