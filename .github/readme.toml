@@ -1,0 +1,21 @@
+# README system (Egoushka/ci readme-kit): the banner, the promise line and the demo are drawn from this file.
+name = "oura-mcp-app"
+promise = "An MCP App that answers in chat with an interactive Oura Ring trend chart, read from your own Postgres warehouse."
+kind = "tool"
+tags = ["TypeScript", "MCP App", "Streamable HTTP", "Postgres"]
+# Real output of npm test (selftest.sh) on main.
+specimen = [
+  "$ npm test",
+  "ok: default: loopback Host passes",
+  "ok: default: foreign Host refused",
+  "ok: ALLOWED_HOSTS entry passes",
+  "ok: foreign Host refused",
+  "ok: no CORS grant to another origin",
+]
+
+[demo]
+title = "The oura_trend chart as an MCP Apps host renders it: sleep score, last 30 days, generated sample data"
+image = ".github/readme/demo.png"
+
+[quickstart]
+image = "node:24"
