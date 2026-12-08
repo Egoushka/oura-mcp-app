@@ -25,6 +25,16 @@ The chart lets you switch metric and range (7/30/90 days) without another model 
 
 The host fetches exactly one HTML resource, so `vite-plugin-singlefile` inlines the script and CSS into it. The app reads the host's theme and style variables, so it matches whichever client renders it.
 
+## Install
+
+Needs Node 24 or newer. Fetch the latest release and build it:
+
+```bash
+tag=$(curl -fsSL https://api.github.com/repos/Egoushka/oura-mcp-app/releases/latest | node -p 'JSON.parse(require("fs").readFileSync(0, "utf8")).tag_name')
+mkdir oura-mcp-app && curl -fsSL "https://github.com/Egoushka/oura-mcp-app/archive/refs/tags/$tag.tar.gz" | tar -xz --strip-components=1 -C oura-mcp-app
+cd oura-mcp-app && npm ci && npm run build
+```
+
 ## Run
 
 ```bash
@@ -34,6 +44,14 @@ DATABASE_URL="postgres://user:pass@host:5432/oura" npm start
 ```
 
 Serves `POST /mcp` (Streamable HTTP) on `PORT`, default 5010, plus `/healthz`. Listens on `HOST`, default `127.0.0.1`; the Docker image sets `0.0.0.0`.
+
+First run, then check it answers:
+
+```bash
+curl http://127.0.0.1:5010/healthz   # {"status":"ok"}
+```
+
+Something wrong? `npm run doctor` prints one report (version, platform, which settings are set, checks) with paths, hosts and secrets removed, and sends nothing anywhere: paste it into a bug report.
 
 ## Connect it
 

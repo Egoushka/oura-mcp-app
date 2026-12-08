@@ -11,7 +11,9 @@
     "build": "tsc --noEmit && npm run build:ui && npm run build:server",
     "start": "node dist/main.js",
     "dev": "bun --watch main.ts",
-    "test": "sh selftest.sh"
+    "test": "sh selftest.sh && npm run test:doctor",
+    "test:doctor": "node --test doctor.test.ts",
+    "doctor": "node doctor.ts"
   },
   "dependencies": {
     "@modelcontextprotocol/express": "2.0.2",
@@ -27,9 +29,13 @@
     "@types/express": "^5.0.0",
     "@types/node": "^26.6.11",
     "@types/pg": "^8.11.10",
+    "bun": "^1.4.5",
     "cross-env": "^10.1.0",
     "typescript": "^7.0.2",
     "vite": "^8.4.1",
     "vite-plugin-singlefile": "^2.3.4"
+  },
+  "engines": {
+    "node": ">=24"
   }
 }
