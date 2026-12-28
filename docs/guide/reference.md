@@ -181,7 +181,7 @@ The [Dockerfile](../../Dockerfile) does not build anything: it copies `dist/`, s
 
 | step | what it does |
 |---|---|
-| base image | `node:24-alpine` |
+| base image | `node:26-alpine` |
 | dependencies | `npm ci --omit=dev --ignore-scripts` |
 | environment | `NODE_ENV=production`, `PORT=5010`, `HOST=0.0.0.0` |
 | user | `node` |

@@ -105,7 +105,7 @@ docker run --rm -p 5010:5010 \
   oura-mcp-app
 ```
 
-The [Dockerfile](../../Dockerfile) starts from `node:24-alpine`, installs the production dependencies with `npm ci --omit=dev --ignore-scripts`, copies `dist/`, and runs `node dist/main.js` as the `node` user. [.dockerignore](../../.dockerignore) lets in only `package.json`, `package-lock.json` and `dist/`.
+The [Dockerfile](../../Dockerfile) starts from `node:26-alpine`, installs the production dependencies with `npm ci --omit=dev --ignore-scripts`, copies `dist/`, and runs `node dist/main.js` as the `node` user. [.dockerignore](../../.dockerignore) lets in only `package.json`, `package-lock.json` and `dist/`.
 
 > [!WARNING]
 > The image's healthcheck fetches `http://127.0.0.1:5010/healthz` whatever `PORT` says. To serve on another port, change the published port (`-p 8080:5010`) and leave `PORT` alone; with another `PORT`, the container reports itself unhealthy.
